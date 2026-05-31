@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BugHive — Bug Tracking System</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0b0c10;
+    --surface: #13141a;
+    --surface2: #1c1e28;
+    --border: #2a2d3a;
+    --accent: #ff6b35;
+    --accent2: #ffd166;
+    --green: #06d6a0;
+    --blue: #4cc9f0;
+    --red: #ff4d6d;
+    --text: #e8eaf0;
+    --muted: #7b7f93;
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-body); min-height: 100vh; }
+
+  /* LAYOUT */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 240px; min-height: 100vh; background: var(--surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    position: fixed; left: 0; top: 0; z-index: 100;
+    transition: transform 0.3s;
+  }
+  .sidebar-logo {
+    padding: 24px 20px 20px;
+    font-family: var(--font-display); font-size: 1.4rem; font-weight: 800;
+    display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-icon {
+    width: 32px; height: 32px; background: var(--accent);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+  .logo-text span { color: var(--accent); }
+  .sidebar-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: 8px;
+    cursor: pointer; font-size: 0.88rem; font-weight: 500;
+    color: var(--muted); transition: all 0.18s; letter-spacing: 0.01em;
+    border: none; background: none; width: 100%; text-align: left;
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(255,107,53,0.12); color: var(--accent); }
+  .nav-item .icon { font-size: 1rem; width: 20px; text-align: center; }
+  .nav-section-label {
+    font-family: var(--font-mono); font-size: 0.65rem;
+    color: var(--muted); padding: 16px 12px 6px; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .sidebar-user {
+    padding: 16px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-weight: 700; font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 0.7rem; color: var(--muted); }
+
+  /* MAIN */
+  .main { margin-left: 240px; flex: 1; min-height: 100vh; }
+  .topbar {
+    height: 60px; background: var(--surface); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px; position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-family: var(--font-display); font-size: 1rem; font-weight: 700; }
+  .topbar-actions { display: flex; align-items: center; gap: 12px; }
+  .btn {
+    padding: 8px 16px; border-radius: 8px; font-size: 0.82rem;
+    font-weight: 600; cursor: pointer; border: none; transition: all 0.18s;
+    font-family: var(--font-body); display: flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #e85e2a; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(255,107,53,0.3); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+  .content { padding: 28px; }
+
+  /* STATS */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .stat-card.red::before { background: var(--red); }
+  .stat-card.orange::before { background: var(--accent); }
+  .stat-card.yellow::before { background: var(--accent2); }
+  .stat-card.green::before { background: var(--green); }
+  .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--font-mono); }
+  .stat-value { font-family: var(--font-display); font-size: 2.2rem; font-weight: 800; margin: 6px 0 4px; }
+  .stat-delta { font-size: 0.75rem; color: var(--muted); }
+  .stat-delta span { color: var(--green); }
+  .stat-icon { position: absolute; right: 16px; top: 16px; font-size: 1.6rem; opacity: 0.18; }
+
+  /* FILTERS */
+  .filters-bar {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .search-box {
+    flex: 1; min-width: 200px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px;
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 38px;
+  }
+  .search-box input {
+    background: none; border: none; outline: none; color: var(--text);
+    font-size: 0.85rem; font-family: var(--font-body); flex: 1;
+  }
+  .search-box input::placeholder { color: var(--muted); }
+  select {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; color: var(--text);
+    font-size: 0.82rem; font-family: var(--font-body); outline: none; cursor: pointer;
+    height: 38px;
+  }
+  select:focus { border-color: var(--accent); }
+
+  /* TABLE */
+  .bugs-table-wrap {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 12px 16px; text-align: left;
+    font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border); background: var(--surface2);
+  }
+  tbody tr { cursor: pointer; transition: background 0.15s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr + tr td { border-top: 1px solid var(--border); }
+  td { padding: 14px 16px; font-size: 0.84rem; vertical-align: middle; }
+
+  .bug-id { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+  .bug-title { font-weight: 500; max-width: 280px; }
+  .bug-title small { display: block; font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 20px;
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em;
+    font-family: var(--font-mono); white-space: nowrap;
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .p-critical { background: rgba(255,77,109,0.15); color: var(--red); }
+  .p-critical .badge-dot { background: var(--red); }
+  .p-high { background: rgba(255,107,53,0.15); color: var(--accent); }
+  .p-high .badge-dot { background: var(--accent); }
+  .p-medium { background: rgba(255,209,102,0.15); color: var(--accent2); }
+  .p-medium .badge-dot { background: var(--accent2); }
+  .p-low { background: rgba(6,214,160,0.15); color: var(--green); }
+  .p-low .badge-dot { background: var(--green); }
+  .s-open { background: rgba(76,201,240,0.12); color: var(--blue); }
+  .s-inprogress { background: rgba(255,209,102,0.12); color: var(--accent2); }
+  .s-resolved { background: rgba(6,214,160,0.12); color: var(--green); }
+  .s-closed { background: rgba(123,127,147,0.15); color: var(--muted); }
+
+  .assignee-cell { display: flex; align-items: center; gap: 8px; }
+  .mini-avatar {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.62rem; font-weight: 700; flex-shrink: 0;
+  }
+
+  .date-cell { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+
+  .row-actions { display: flex; gap: 6px; opacity: 0; transition: opacity 0.15s; }
+  tbody tr:hover .row-actions { opacity: 1; }
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: 6px; border: none;
+    background: var(--surface); color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.85rem; transition: all 0.15s;
+  }
+  .icon-btn:hover { background: var(--border); color: var(--text); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200; backdrop-filter: blur(4px);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; width: 540px; max-width: 95vw;
+    max-height: 90vh; overflow-y: auto;
+    transform: translateY(20px); transition: transform 0.2s;
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-header {
+    padding: 22px 24px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; }
+  .modal-body { padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--font-mono); }
+  .form-input, .form-textarea, .form-select {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; color: var(--text);
+    font-size: 0.85rem; font-family: var(--font-body); outline: none;
+    transition: border-color 0.15s;
+  }
+  .form-input:focus, .form-textarea:focus, .form-select:focus { border-color: var(--accent); }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* DETAIL PANEL */
+  .detail-panel {
+    position: fixed; right: 0; top: 0; bottom: 0; width: 420px;
+    background: var(--surface); border-left: 1px solid var(--border);
+    z-index: 150; transform: translateX(100%); transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .detail-panel.open { transform: translateX(0); }
+  .detail-header {
+    padding: 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+  .detail-title { font-family: var(--font-display); font-size: 1rem; font-weight: 700; line-height: 1.4; }
+  .detail-body { padding: 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 20px; }
+  .detail-section-title { font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .detail-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .meta-item { background: var(--surface2); border-radius: 8px; padding: 12px; }
+  .meta-item-label { font-size: 0.68rem; color: var(--muted); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .meta-item-value { font-size: 0.84rem; font-weight: 500; }
+  .desc-box { background: var(--surface2); border-radius: 8px; padding: 14px; font-size: 0.84rem; line-height: 1.6; color: var(--text); }
+  .activity-list { display: flex; flex-direction: column; gap: 12px; }
+  .activity-item { display: flex; gap: 10px; }
+  .activity-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); margin-top: 5px; flex-shrink: 0; }
+  .activity-text { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+  .activity-text strong { color: var(--text); }
+  .status-selector { display: flex; gap: 8px; flex-wrap: wrap; }
+  .status-opt {
+    padding: 6px 14px; border-radius: 20px; font-size: 0.76rem; font-weight: 600;
+    cursor: pointer; border: 1.5px solid var(--border); background: none; color: var(--muted);
+    transition: all 0.15s; font-family: var(--font-mono);
+  }
+  .status-opt:hover { border-color: var(--accent); color: var(--accent); }
+  .status-opt.active { background: rgba(255,107,53,0.15); border-color: var(--accent); color: var(--accent); }
+
+  /* EMPTY STATE */
+  .empty-state { text-align: center; padding: 60px 20px; }
+  .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+  .empty-title { font-family: var(--font-display); font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+  .empty-sub { font-size: 0.84rem; color: var(--muted); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; bottom: 28px; right: 28px; z-index: 999;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-left: 3px solid var(--green);
+    border-radius: 10px; padding: 12px 18px;
+    font-size: 0.84rem; font-weight: 500;
+    transform: translateY(20px); opacity: 0; transition: all 0.3s;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* CHART SECTION */
+  .dashboard-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px;
+  }
+  .chart-title { font-family: var(--font-display); font-size: 0.88rem; font-weight: 700; margin-bottom: 16px; }
+  .bar-chart { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: flex; align-items: center; gap: 12px; font-size: 0.78rem; }
+  .bar-label { width: 80px; color: var(--muted); font-family: var(--font-mono); font-size: 0.7rem; flex-shrink: 0; }
+  .bar-track { flex: 1; height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 1s cubic-bezier(0.4,0,0.2,1); }
+  .bar-count { width: 24px; text-align: right; color: var(--muted); font-family: var(--font-mono); }
+  .donut-wrap { display: flex; align-items: center; gap: 20px; }
+  .donut-svg { flex-shrink: 0; }
+  .donut-legend { display: flex; flex-direction: column; gap: 8px; }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* PAGE HEADER */
+  .page-header { margin-bottom: 24px; }
+  .page-header h1 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 800; }
+  .page-header p { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+
+  /* CLOSE BTN */
+  .close-btn {
+    width: 30px; height: 30px; border-radius: 6px; border: none;
+    background: var(--surface2); color: var(--muted); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; flex-shrink: 0; transition: all 0.15s;
+  }
+  .close-btn:hover { background: var(--border); color: var(--text); }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .fade-in { animation: fadeIn 0.3s ease both; }
+
+  @media (max-width: 900px) {
+    .sidebar { transform: translateX(-100%); }
+    .main { margin-left: 0; }
+    .stats-grid { grid-template-columns: 1fr 1fr; }
+    .dashboard-row { grid-template-columns: 1fr; }
+    .detail-panel { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🐛</div>
+      <div class="logo-text">Bug<span>Hive</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <button class="nav-item active" onclick="switchPage('dashboard')">
+        <span class="icon">📊</span> Dashboard
+      </button>
+      <button class="nav-item" onclick="switchPage('bugs')">
+        <span class="icon">🐞</span> All Bugs
+      </button>
+      <button class="nav-item" onclick="switchPage('bugs'); filterByStatus('open')">
+        <span class="icon">🔓</span> Open
+        <span id="open-count" style="margin-left:auto;background:rgba(76,201,240,0.15);color:var(--blue);border-radius:10px;padding:1px 7px;font-size:0.7rem;font-family:var(--font-mono);">0</span>
+      </button>
+      <button class="nav-item" onclick="switchPage('bugs'); filterByStatus('in-progress')">
+        <span class="icon">⚙️</span> In Progress
+      </button>
+      <button class="nav-item" onclick="switchPage('bugs'); filterByStatus('resolved')">
+        <span class="icon">✅</span> Resolved
+      </button>
+      <div class="nav-section-label">Priority</div>
+      <button class="nav-item" onclick="switchPage('bugs'); filterByPriority('critical')">
+        <span class="icon">🔴</span> Critical
+      </button>
+      <button class="nav-item" onclick="switchPage('bugs'); filterByPriority('high')">
+        <span class="icon">🟠</span> High
+      </button>
+    </nav>
+    <div class="sidebar-user">
+      <div class="avatar">YO</div>
+      <div class="user-info">
+        <div class="user-name">You</div>
+        <div class="user-role">Developer</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <div class="topbar">
+      <div class="topbar-title" id="page-title">Dashboard</div>
+      <div class="topbar-actions">
+        <button class="btn btn-primary" onclick="openModal()">+ New Bug</button>
+      </div>
+    </div>
+
+    <div class="content" id="page-content"></div>
+  </main>
+</div>
+
+<!-- CREATE BUG MODAL -->
+<div class="modal-overlay" id="modal" onclick="e => e.target === this && closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title">🐞 Report New Bug</div>
+      <button class="close-btn" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Bug Title *</label>
+        <input class="form-input" id="f-title" placeholder="e.g. Login button unresponsive on mobile" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" id="f-desc" placeholder="Steps to reproduce, expected vs actual behavior..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Priority *</label>
+          <select class="form-select" id="f-priority">
+            <option value="low">🟢 Low</option>
+            <option value="medium">🟡 Medium</option>
+            <option value="high" selected>🟠 High</option>
+            <option value="critical">🔴 Critical</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" id="f-status">
+            <option value="open">Open</option>
+            <option value="in-progress">In Progress</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Assignee</label>
+          <select class="form-select" id="f-assignee">
+            <option value="Unassigned">Unassigned</option>
+            <option value="You">You</option>
+            <option value="Rahul S.">Rahul S.</option>
+            <option value="Priya K.">Priya K.</option>
+            <option value="Amit D.">Amit D.</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Component</label>
+          <input class="form-input" id="f-component" placeholder="e.g. Auth, Dashboard, API" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="createBug()">Create Bug</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL PANEL -->
+<div class="detail-panel" id="detail-panel">
+  <div class="detail-header">
+    <div>
+      <div id="dp-id" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--muted);margin-bottom:6px;"></div>
+      <div class="detail-title" id="dp-title"></div>
+    </div>
+    <button class="close-btn" onclick="closeDetail()">✕</button>
+  </div>
+  <div class="detail-body">
+    <div>
+      <div class="detail-section-title">Status</div>
+      <div class="status-selector" id="dp-status-selector"></div>
+    </div>
+    <div>
+      <div class="detail-section-title">Details</div>
+      <div class="detail-meta-grid" id="dp-meta"></div>
+    </div>
+    <div>
+      <div class="detail-section-title">Description</div>
+      <div class="desc-box" id="dp-desc"></div>
+    </div>
+    <div>
+      <div class="detail-section-title">Activity</div>
+      <div class="activity-list" id="dp-activity"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============ DATA ============
+let bugs = [
+  { id:'BUG-001', title:'Login button unresponsive on mobile Safari', desc:'On iOS 16, the login button does not fire click event. Tapping does nothing. Expected: redirect to dashboard.', priority:'critical', status:'open', assignee:'Rahul S.', component:'Auth', created:'2025-05-28', updated:'2025-05-29' },
+  { id:'BUG-002', title:'Dashboard charts not loading after refresh', desc:'After a hard refresh on /dashboard, all recharts components show blank. Console shows undefined error.', priority:'high', status:'in-progress', assignee:'You', component:'Dashboard', created:'2025-05-27', updated:'2025-05-29' },
+  { id:'BUG-003', title:'Export to CSV skips last 10 rows', desc:'When more than 100 rows exist, the CSV export truncates at 90 items. Off-by-one error in slice logic.', priority:'high', status:'open', assignee:'Priya K.', component:'Reports', created:'2025-05-26', updated:'2025-05-28' },
+  { id:'BUG-004', title:'Password reset email not sending', desc:'SMTP service times out intermittently. Affecting ~15% of password reset requests.', priority:'critical', status:'open', assignee:'Amit D.', component:'Auth', created:'2025-05-25', updated:'2025-05-29' },
+  { id:'BUG-005', title:'Dropdown menu z-index conflict on modals', desc:'When a modal is open and contains a select dropdown, the options render behind the modal backdrop.', priority:'medium', status:'resolved', assignee:'You', component:'UI', created:'2025-05-24', updated:'2025-05-27' },
+  { id:'BUG-006', title:'API rate limiter rejects valid tokens', desc:'Rate limiter middleware incorrectly increments counters for OPTIONS preflight requests.', priority:'high', status:'open', assignee:'Rahul S.', component:'API', created:'2025-05-23', updated:'2025-05-28' },
+  { id:'BUG-007', title:'Search returns empty for 2-char queries', desc:'Search API ignores queries under 3 characters. Should support partial matching from 2 chars.', priority:'low', status:'resolved', assignee:'Priya K.', component:'Search', created:'2025-05-22', updated:'2025-05-26' },
+  { id:'BUG-008', title:'Dark mode flash on initial page load', desc:'On first load, the page briefly renders in light mode before switching to dark. FOUC issue.', priority:'low', status:'closed', assignee:'Unassigned', component:'UI', created:'2025-05-20', updated:'2025-05-24' },
+];
+
+let currentFilter = { status: '', priority: '', search: '' };
+let activePage = 'dashboard';
+let activeBugId = null;
+let bugCounter = bugs.length;
+
+// ============ ROUTING ============
+function switchPage(page) {
+  activePage = page;
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+  document.getElementById('page-title').textContent = page === 'dashboard' ? 'Dashboard' : 'All Bugs';
+  if (page === 'dashboard') renderDashboard();
+  else renderBugsPage();
+  updateCounts();
+}
+
+function filterByStatus(s) { currentFilter.status = s; renderBugsPage(); }
+function filterByPriority(p) { currentFilter.priority = p; renderBugsPage(); }
+
+// ============ DASHBOARD ============
+function renderDashboard() {
+  const total = bugs.length;
+  const open = bugs.filter(b => b.status === 'open').length;
+  const inprog = bugs.filter(b => b.status === 'in-progress').length;
+  const resolved = bugs.filter(b => b.status === 'resolved' || b.status === 'closed').length;
+  const critical = bugs.filter(b => b.priority === 'critical').length;
+
+  const priorityCounts = { critical: 0, high: 0, medium: 0, low: 0 };
+  bugs.forEach(b => priorityCounts[b.priority]++);
+
+  const html = `
+  <div class="page-header fade-in">
+    <h1>Good day 👋</h1>
+    <p>Here's your bug tracking overview</p>
+  </div>
+  <div class="stats-grid fade-in">
+    <div class="stat-card red">
+      <div class="stat-icon">🔴</div>
+      <div class="stat-label">Critical</div>
+      <div class="stat-value">${critical}</div>
+      <div class="stat-delta">Needs immediate attention</div>
+    </div>
+    <div class="stat-card orange">
+      <div class="stat-icon">🔓</div>
+      <div class="stat-label">Open</div>
+      <div class="stat-value">${open}</div>
+      <div class="stat-delta"><span>↑ Active</span> bugs</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-icon">⚙️</div>
+      <div class="stat-label">In Progress</div>
+      <div class="stat-value">${inprog}</div>
+      <div class="stat-delta">Being worked on</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon">✅</div>
+      <div class="stat-label">Resolved</div>
+      <div class="stat-value">${resolved}</div>
+      <div class="stat-delta"><span>↑ Closed</span> this sprint</div>
+    </div>
+  </div>
+  <div class="dashboard-row fade-in">
+    <div class="chart-card">
+      <div class="chart-title">Bugs by Priority</div>
+      <div class="bar-chart">
+        ${renderBar('Critical', priorityCounts.critical, total, 'var(--red)')}
+        ${renderBar('High', priorityCounts.high, total, 'var(--accent)')}
+        ${renderBar('Medium', priorityCounts.medium, total, 'var(--accent2)')}
+        ${renderBar('Low', priorityCounts.low, total, 'var(--green)')}
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Status Distribution</div>
+      <div class="donut-wrap">
+        ${renderDonut(open, inprog, resolved)}
+        <div class="donut-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div> Open (${open})</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div> In Progress (${inprog})</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--green)"></div> Resolved (${resolved})</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="chart-card fade-in" style="margin-bottom:0">
+    <div class="chart-title">Recent Bugs</div>
+    ${renderBugsTableInner(bugs.slice(0, 5), true)}
+  </div>`;
+  document.getElementById('page-content').innerHTML = html;
+  setTimeout(() => animateBars(priorityCounts, total), 100);
+}
+
+function renderBar(label, count, total, color) {
+  const pct = total ? Math.round(count/total*100) : 0;
+  return `<div class="bar-row">
+    <div class="bar-label">${label}</div>
+    <div class="bar-track"><div class="bar-fill" id="bar-${label}" style="width:0%;background:${color}"></div></div>
+    <div class="bar-count">${count}</div>
+  </div>`;
+}
+
+function animateBars(counts, total) {
+  [['Critical', counts.critical], ['High', counts.high], ['Medium', counts.medium], ['Low', counts.low]].forEach(([l, c]) => {
+    const el = document.getElementById('bar-' + l);
+    if (el) el.style.width = (total ? Math.round(c/total*100) : 0) + '%';
+  });
+}
+
+function renderDonut(open, inprog, resolved) {
+  const total = open + inprog + resolved || 1;
+  const r = 50, cx = 60, cy = 60;
+  const circumference = 2 * Math.PI * r;
+  function arc(value, offset, color) {
+    const pct = value / total;
+    const dash = pct * circumference;
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-dasharray="${dash} ${circumference}" stroke-dashoffset="${-offset * circumference}" stroke-linecap="round" transform="rotate(-90 ${cx} ${cy})" />`;
+  }
+  const o1 = 0, o2 = open/total, o3 = (open+inprog)/total;
+  return `<svg class="donut-svg" width="120" height="120" viewBox="0 0 120 120">
+    <circle cx="60" cy="60" r="50" fill="none" stroke="var(--surface2)" stroke-width="14"/>
+    ${arc(open, o1, 'var(--blue)')}
+    ${arc(inprog, o2, 'var(--accent2)')}
+    ${arc(resolved, o3, 'var(--green)')}
+    <text x="60" y="64" text-anchor="middle" fill="var(--text)" font-family="Syne,sans-serif" font-size="16" font-weight="800">${total}</text>
+  </svg>`;
+}
+
+// ============ BUGS PAGE ============
+function renderBugsPage() {
+  document.getElementById('page-title').textContent = 'All Bugs';
+  const html = `
+  <div class="page-header fade-in">
+    <h1>Bug Tracker</h1>
+    <p>Track, prioritize and resolve issues</p>
+  </div>
+  <div class="filters-bar fade-in">
+    <div class="search-box">
+      🔍
+      <input id="search-input" placeholder="Search bugs…" oninput="handleSearch(this.value)" value="${currentFilter.search}" />
+    </div>
+    <select onchange="currentFilter.status=this.value; renderBugsPage()" id="status-filter">
+      <option value="">All Status</option>
+      <option value="open" ${currentFilter.status==='open'?'selected':''}>Open</option>
+      <option value="in-progress" ${currentFilter.status==='in-progress'?'selected':''}>In Progress</option>
+      <option value="resolved" ${currentFilter.status==='resolved'?'selected':''}>Resolved</option>
+      <option value="closed" ${currentFilter.status==='closed'?'selected':''}>Closed</option>
+    </select>
+    <select onchange="currentFilter.priority=this.value; renderBugsPage()" id="priority-filter">
+      <option value="">All Priority</option>
+      <option value="critical" ${currentFilter.priority==='critical'?'selected':''}>Critical</option>
+      <option value="high" ${currentFilter.priority==='high'?'selected':''}>High</option>
+      <option value="medium" ${currentFilter.priority==='medium'?'selected':''}>Medium</option>
+      <option value="low" ${currentFilter.priority==='low'?'selected':''}>Low</option>
+    </select>
+    <button class="btn btn-ghost" onclick="clearFilters()">Clear</button>
+  </div>
+  <div class="bugs-table-wrap fade-in">
+    ${renderBugsTableInner(filteredBugs(), false)}
+  </div>`;
+  document.getElementById('page-content').innerHTML = html;
+}
+
+function filteredBugs() {
+  return bugs.filter(b => {
+    if (currentFilter.status && b.status !== currentFilter.status) return false;
+    if (currentFilter.priority && b.priority !== currentFilter.priority) return false;
+    if (currentFilter.search) {
+      const q = currentFilter.search.toLowerCase();
+      if (!b.title.toLowerCase().includes(q) && !b.id.toLowerCase().includes(q) && !b.component.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderBugsTableInner(list, compact) {
+  if (!list.length) return `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-title">No bugs found</div><div class="empty-sub">Try adjusting your filters</div></div>`;
+  return `<table>
+    <thead><tr>
+      <th>ID</th><th>Title</th><th>Priority</th><th>Status</th>
+      ${compact ? '' : '<th>Assignee</th>'}<th>Updated</th>
+      ${compact ? '' : '<th></th>'}
+    </tr></thead>
+    <tbody>${list.map(b => renderBugRow(b, compact)).join('')}</tbody>
+  </table>`;
+}
+
+function renderBugRow(b, compact) {
+  const pBadge = `<span class="badge p-${b.priority}"><span class="badge-dot"></span>${b.priority.charAt(0).toUpperCase()+b.priority.slice(1)}</span>`;
+  const sBadge = `<span class="badge s-${b.status.replace('-','')}">${statusLabel(b.status)}</span>`;
+  const initials = b.assignee === 'Unassigned' ? '?' : b.assignee.split(' ').map(w=>w[0]).join('').slice(0,2);
+  return `<tr onclick="openDetail('${b.id}')">
+    <td><span class="bug-id">${b.id}</span></td>
+    <td><div class="bug-title">${b.title}<small>${b.component}</small></div></td>
+    <td>${pBadge}</td>
+    <td>${sBadge}</td>
+    ${compact ? '' : `<td><div class="assignee-cell"><div class="mini-avatar">${initials}</div>${b.assignee}</div></td>`}
+    <td class="date-cell">${b.updated}</td>
+    ${compact ? '' : `<td><div class="row-actions"><button class="icon-btn" onclick="event.stopPropagation();editQuickStatus('${b.id}')" title="Change status">⚡</button><button class="icon-btn" onclick="event.stopPropagation();deleteBug('${b.id}')" title="Delete">🗑️</button></div></td>`}
+  </tr>`;
+}
+
+function statusLabel(s) {
+  return { open:'Open', 'in-progress':'In Progress', resolved:'Resolved', closed:'Closed' }[s] || s;
+}
+
+function handleSearch(val) { currentFilter.search = val; renderBugsPage(); }
+function clearFilters() { currentFilter = { status:'', priority:'', search:'' }; renderBugsPage(); }
+
+// ============ MODAL ============
+function openModal() {
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('f-title').focus();
+}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+function createBug() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) { document.getElementById('f-title').focus(); showToast('⚠️ Title is required'); return; }
+  bugCounter++;
+  const id = 'BUG-' + String(bugCounter).padStart(3,'0');
+  const bug = {
+    id, title,
+    desc: document.getElementById('f-desc').value || 'No description provided.',
+    priority: document.getElementById('f-priority').value,
+    status: document.getElementById('f-status').value,
+    assignee: document.getElementById('f-assignee').value,
+    component: document.getElementById('f-component').value || 'General',
+    created: new Date().toISOString().slice(0,10),
+    updated: new Date().toISOString().slice(0,10),
+  };
+  bugs.unshift(bug);
+  closeModal();
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-desc').value = '';
+  document.getElementById('f-component').value = '';
+  showToast('✅ Bug ' + id + ' created');
+  updateCounts();
+  if (activePage === 'bugs') renderBugsPage();
+  else renderDashboard();
+}
+
+// ============ DETAIL PANEL ============
+function openDetail(id) {
+  const bug = bugs.find(b => b.id === id);
+  if (!bug) return;
+  activeBugId = id;
+  document.getElementById('dp-id').textContent = bug.id + ' · ' + bug.component;
+  document.getElementById('dp-title').textContent = bug.title;
+  document.getElementById('dp-desc').textContent = bug.desc;
+
+  const statuses = ['open','in-progress','resolved','closed'];
+  document.getElementById('dp-status-selector').innerHTML = statuses.map(s =>
+    `<button class="status-opt ${bug.status===s?'active':''}" onclick="updateStatus('${id}','${s}')">${statusLabel(s)}</button>`
+  ).join('');
+
+  const pBadge = `<span class="badge p-${bug.priority}"><span class="badge-dot"></span>${bug.priority.charAt(0).toUpperCase()+bug.priority.slice(1)}</span>`;
+  const initials = bug.assignee === 'Unassigned' ? '?' : bug.assignee.split(' ').map(w=>w[0]).join('').slice(0,2);
+  document.getElementById('dp-meta').innerHTML = `
+    <div class="meta-item"><div class="meta-item-label">Priority</div><div class="meta-item-value">${pBadge}</div></div>
+    <div class="meta-item"><div class="meta-item-label">Assignee</div><div class="meta-item-value"><div class="assignee-cell"><div class="mini-avatar">${initials}</div>${bug.assignee}</div></div></div>
+    <div class="meta-item"><div class="meta-item-label">Created</div><div class="meta-item-value" style="font-family:var(--font-mono);font-size:0.8rem">${bug.created}</div></div>
+    <div class="meta-item"><div class="meta-item-label">Updated</div><div class="meta-item-value" style="font-family:var(--font-mono);font-size:0.8rem">${bug.updated}</div></div>
+  `;
+
+  document.getElementById('dp-activity').innerHTML = `
+    <div class="activity-item"><div class="activity-dot" style="background:var(--green)"></div><div class="activity-text"><strong>Bug created</strong> on ${bug.created}</div></div>
+    <div class="activity-item"><div class="activity-dot" style="background:var(--blue)"></div><div class="activity-text">Assigned to <strong>${bug.assignee}</strong></div></div>
+    <div class="activity-item"><div class="activity-dot"></div><div class="activity-text">Last updated on <strong>${bug.updated}</strong></div></div>
+  `;
+
+  document.getElementById('detail-panel').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('open');
+  activeBugId = null;
+}
+
+function updateStatus(id, status) {
+  const bug = bugs.find(b => b.id === id);
+  if (!bug) return;
+  bug.status = status;
+  bug.updated = new Date().toISOString().slice(0,10);
+  openDetail(id);
+  showToast('⚡ Status updated to: ' + statusLabel(status));
+  updateCounts();
+  if (activePage === 'bugs') renderBugsPage();
+  else renderDashboard();
+}
+
+function deleteBug(id) {
+  if (!confirm('Delete this bug?')) return;
+  bugs = bugs.filter(b => b.id !== id);
+  showToast('🗑️ Bug deleted');
+  updateCounts();
+  if (activePage === 'bugs') renderBugsPage();
+  else renderDashboard();
+}
+
+// ============ UTILS ============
+function updateCounts() {
+  document.getElementById('open-count').textContent = bugs.filter(b => b.status === 'open').length;
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ============ INIT ============
+renderDashboard();
+updateCounts();
+</script>
+</body>
+</html>
